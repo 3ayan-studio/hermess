@@ -115,18 +115,19 @@ describe('AboutComponent (Page À Propos ISO Hermès)', () => {
         const modal = element.querySelector('.fullscreen-modal');
         expect(modal).not.toBeNull();
         expect(document.body.style.overflow).toBe('hidden');
-        expect(modal?.querySelector('.fullscreen-image-container img')?.getAttribute('src')).toBe('/expo/marc-03.jpg');
+        expect(modal?.querySelectorAll('.fullscreen-slide').length).toBe(12);
+        expect(modal?.querySelector('.fullscreen-slide-active .fullscreen-image-container img')?.getAttribute('src')).toBe('/expo/marc-03.jpg');
         expect(modal?.querySelector('.fullscreen-counter')?.textContent?.trim()).toBe('3 / 12');
 
         // Navigation suivante (bouton puis clavier)
         modal?.querySelector<HTMLButtonElement>('.fullscreen-nav-btn.next')?.click();
         fixture.detectChanges();
-        expect(modal?.querySelector('.fullscreen-image-container img')?.getAttribute('src')).toBe('/expo/marc-04.jpg');
+        expect(modal?.querySelector('.fullscreen-slide-active .fullscreen-image-container img')?.getAttribute('src')).toBe('/expo/marc-04.jpg');
         expect(modal?.querySelector('.fullscreen-counter')?.textContent?.trim()).toBe('4 / 12');
 
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
         fixture.detectChanges();
-        expect(modal?.querySelector('.fullscreen-image-container img')?.getAttribute('src')).toBe('/expo/marc-03.jpg');
+        expect(modal?.querySelector('.fullscreen-slide-active .fullscreen-image-container img')?.getAttribute('src')).toBe('/expo/marc-03.jpg');
         expect(modal?.querySelector('.fullscreen-counter')?.textContent?.trim()).toBe('3 / 12');
 
         // Fermeture via Escape
@@ -149,6 +150,80 @@ describe('AboutComponent (Page À Propos ISO Hermès)', () => {
 
         expect(marcCarouselCmp.isZoomOpen()).toBe(false);
         expect(element.querySelector('.fullscreen-modal')).toBeNull();
+    });
+
+    it('should auto-hide fullscreen arrows after 1 second and show them again on image tap or navigation', () => {
+        vi.useFakeTimers();
+        try {
+            const carouselDebugEls = fixture.debugElement.queryAll(By.directive(ExpoGalleryCarouselComponent));
+            const marcCarouselCmp = carouselDebugEls[0].componentInstance as ExpoGalleryCarouselComponent;
+
+            marcCarouselCmp.openZoom(0);
+            fixture.detectChanges();
+
+            const modal = element.querySelector('.fullscreen-modal');
+            expect(marcCarouselCmp.areModalArrowsVisible()).toBe(true);
+            expect(modal?.classList.contains('mobile-arrows-hidden')).toBe(false);
+
+            // Avant 1 seconde, les flèches restent visibles
+            vi.advanceTimersByTime(999);
+            fixture.detectChanges();
+            expect(marcCarouselCmp.areModalArrowsVisible()).toBe(true);
+
+            // À 1 seconde, la classe mobile-arrows-hidden s'applique
+            vi.advanceTimersByTime(1);
+            fixture.detectChanges();
+            expect(marcCarouselCmp.areModalArrowsVisible()).toBe(false);
+            expect(modal?.classList.contains('mobile-arrows-hidden')).toBe(true);
+
+            // Un tap sur le conteneur d'image réaffiche les flèches pour 1 seconde
+            modal?.querySelector<HTMLElement>('.fullscreen-image-container')?.click();
+            fixture.detectChanges();
+            expect(marcCarouselCmp.areModalArrowsVisible()).toBe(true);
+            expect(modal?.classList.contains('mobile-arrows-hidden')).toBe(false);
+
+            vi.advanceTimersByTime(1000);
+            fixture.detectChanges();
+            expect(marcCarouselCmp.areModalArrowsVisible()).toBe(false);
+            expect(modal?.classList.contains('mobile-arrows-hidden')).toBe(true);
+
+            marcCarouselCmp.closeZoom();
+            fixture.detectChanges();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('should update fullscreen active slide on horizontal swipe scroll and ignore touch pointer drag on inline track', () => {
+        const carouselDebugEls = fixture.debugElement.queryAll(By.directive(ExpoGalleryCarouselComponent));
+        const marcCarouselCmp = carouselDebugEls[0].componentInstance as ExpoGalleryCarouselComponent;
+
+        // Sur le carrousel inline, un touch pointer ne déclenche pas de drag manuel (scroll tactile natif conservé)
+        const inlineTrack = marcCarouselCmp.sliderTrack()!.nativeElement;
+        inlineTrack.scrollLeft = 25;
+        marcCarouselCmp.onPointerDown({ pointerType: 'touch', button: 0, pageX: 200 } as PointerEvent);
+        marcCarouselCmp.onPointerMove({ pageX: 100 } as PointerEvent);
+        marcCarouselCmp.onPointerUp({} as PointerEvent);
+        expect(inlineTrack.scrollLeft).toBe(25);
+
+        // Sur la piste plein écran, un scroll horizontal met à jour zoomIndex et le compteur
+        marcCarouselCmp.openZoom(0);
+        fixture.detectChanges();
+
+        const modalTrackEl = marcCarouselCmp.modalTrack()!.nativeElement;
+        Object.defineProperty(modalTrackEl, 'clientWidth', { configurable: true, value: 375 });
+        modalTrackEl.scrollLeft = 375 * 5;
+        marcCarouselCmp.onModalScroll();
+        fixture.detectChanges();
+
+        expect(marcCarouselCmp.zoomIndex()).toBe(5);
+        expect(element.querySelector('.fullscreen-counter')?.textContent?.trim()).toBe('6 / 12');
+        expect(
+            element.querySelector('.fullscreen-slide-active .fullscreen-image-container img')?.getAttribute('src')
+        ).toBe('/expo/marc-06.jpg');
+
+        marcCarouselCmp.closeZoom();
+        fixture.detectChanges();
     });
 
     it('should render the first editorial text block without title and with new intro text', () => {

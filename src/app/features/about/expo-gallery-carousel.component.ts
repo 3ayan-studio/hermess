@@ -6,8 +6,10 @@ import {
     OnDestroy,
     afterNextRender,
     computed,
+    effect,
     input,
     signal,
+    untracked,
     viewChild
 } from '@angular/core';
 import { SvgIconComponent } from '../../shared/components/svg-icon/svg-icon.component';
@@ -136,12 +138,10 @@ export interface ExpoMediaItem {
     @if (enableFullscreen() && isZoomOpen()) {
       <div
         class="fullscreen-modal"
+        [class.mobile-arrows-hidden]="!areModalArrowsVisible()"
         role="dialog"
         aria-modal="true"
         aria-label="Vue plein écran"
-        (click)="onModalBackdropClick()"
-        (pointerdown)="onModalPointerDown($event)"
-        (pointerup)="onModalPointerUp($event)"
       >
         <button
           type="button"
@@ -152,13 +152,29 @@ export interface ExpoMediaItem {
           <app-svg-icon name="ng__cross" size="20px" stroke="#000"></app-svg-icon>
         </button>
 
-        <div class="fullscreen-image-container" (click)="$event.stopPropagation()">
-          @if (currentZoomImage(); as zoomImg) {
-            <img
-              [src]="zoomImg.srcJpg"
-              [alt]="zoomImg.alt"
-              draggable="false"
-            />
+        <div
+          #modalTrack
+          class="fullscreen-slider-track"
+          (scroll)="onModalScroll()"
+          (pointerdown)="onModalTrackPointerDown($event)"
+          (pointermove)="onModalTrackPointerMove($event)"
+          (pointerup)="onModalTrackPointerUp()"
+          (pointercancel)="onModalTrackPointerUp()"
+        >
+          @for (zoomImg of zoomableImages(); track zoomImg.id; let zIdx = $index) {
+            <div
+              class="fullscreen-slide"
+              [class.fullscreen-slide-active]="zoomIndex() === zIdx"
+              (click)="onModalSlideBackdropClick()"
+            >
+              <div class="fullscreen-image-container" (click)="onModalImageTap($event)">
+                <img
+                  [src]="zoomImg.srcJpg"
+                  [alt]="zoomImg.alt"
+                  draggable="false"
+                />
+              </div>
+            </div>
           }
         </div>
 
@@ -198,6 +214,7 @@ export class ExpoGalleryCarouselComponent implements OnDestroy {
     readonly enableFullscreen = input<boolean>(false);
 
     readonly sliderTrack = viewChild<ElementRef<HTMLElement>>('sliderTrack');
+    readonly modalTrack = viewChild<ElementRef<HTMLElement>>('modalTrack');
 
     // État du carrousel avec Signals
     readonly activeSlideIndex = signal(0);
@@ -207,6 +224,7 @@ export class ExpoGalleryCarouselComponent implements OnDestroy {
     // État de la modale plein écran
     readonly isZoomOpen = signal<boolean>(false);
     readonly zoomIndex = signal<number>(0);
+    readonly areModalArrowsVisible = signal<boolean>(true);
 
     readonly zoomableImages = computed<ExpoMediaItem[]>(() =>
         this.slides().filter(slide => slide.type === 'image' && !!slide.srcJpg)
@@ -218,23 +236,41 @@ export class ExpoGalleryCarouselComponent implements OnDestroy {
         return list[this.zoomIndex()] || list[0];
     });
 
-    // Gestion du pointer drag (desktop) et swipe lightbox
+    // Gestion du pointer drag souris (desktop)
     private isPointerDown = false;
     private startX = 0;
     private scrollLeftStart = 0;
     private hasDragged = false;
-    private modalSwipeStartX: number | null = null;
-    private hasModalSwiped = false;
+
+    // Gestion du drag souris dans la modale plein écran + timers
+    private isModalPointerDown = false;
+    private modalDragStartX = 0;
+    private modalScrollLeftStart = 0;
+    private hasModalDragged = false;
+    private isProgrammaticModalScroll = false;
+    private programmaticScrollTimer: ReturnType<typeof setTimeout> | null = null;
+    private modalArrowsTimer: ReturnType<typeof setTimeout> | null = null;
 
     constructor() {
         afterNextRender(() => {
             this.updateScrollButtons();
+        });
+
+        effect(() => {
+            const trackEl = this.modalTrack()?.nativeElement;
+            if (!trackEl) return;
+
+            const targetIdx = untracked(() => this.zoomIndex());
+            this.scrollModalToIndex(targetIdx, 'instant');
         });
     }
 
     @HostListener('window:resize')
     onWindowResize(): void {
         this.updateScrollButtons();
+        if (this.isZoomOpen()) {
+            this.scrollModalToIndex(this.zoomIndex(), 'instant');
+        }
     }
 
     @HostListener('window:keydown', ['$event'])
@@ -251,6 +287,8 @@ export class ExpoGalleryCarouselComponent implements OnDestroy {
     }
 
     ngOnDestroy(): void {
+        this.clearModalArrowsTimer();
+        this.clearProgrammaticScrollTimer();
         if (this.isZoomOpen() && typeof document !== 'undefined') {
             document.body.style.overflow = '';
         }
@@ -308,8 +346,8 @@ export class ExpoGalleryCarouselComponent implements OnDestroy {
     }
 
     onPointerDown(event: PointerEvent): void {
-        // Uniquement bouton principal souris
-        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        // Uniquement drag souris (le tactile utilise le scroll natif horizontal du navigateur)
+        if (event.pointerType !== 'mouse' || event.button !== 0) return;
 
         const el = this.sliderTrack()?.nativeElement;
         if (!el) return;
@@ -362,12 +400,16 @@ export class ExpoGalleryCarouselComponent implements OnDestroy {
         const safeIdx = Math.min(Math.max(0, idx), count - 1);
         this.zoomIndex.set(safeIdx);
         this.isZoomOpen.set(true);
+        this.showModalArrowsTemporarily();
         if (typeof document !== 'undefined') {
             document.body.style.overflow = 'hidden';
         }
     }
 
     closeZoom(): void {
+        this.clearModalArrowsTimer();
+        this.clearProgrammaticScrollTimer();
+        this.isProgrammaticModalScroll = false;
         this.isZoomOpen.set(false);
         if (typeof document !== 'undefined') {
             document.body.style.overflow = '';
@@ -377,41 +419,143 @@ export class ExpoGalleryCarouselComponent implements OnDestroy {
     prevZoom(): void {
         const count = this.zoomableImages().length;
         if (count === 0) return;
-        this.zoomIndex.update(i => (i > 0 ? i - 1 : count - 1));
+        const nextIdx = this.zoomIndex() > 0 ? this.zoomIndex() - 1 : count - 1;
+        this.zoomIndex.set(nextIdx);
+        this.scrollModalToIndex(nextIdx, nextIdx === count - 1 ? 'instant' : 'smooth');
+        this.showModalArrowsTemporarily();
     }
 
     nextZoom(): void {
         const count = this.zoomableImages().length;
         if (count === 0) return;
-        this.zoomIndex.update(i => (i < count - 1 ? i + 1 : 0));
+        const nextIdx = this.zoomIndex() < count - 1 ? this.zoomIndex() + 1 : 0;
+        this.zoomIndex.set(nextIdx);
+        this.scrollModalToIndex(nextIdx, nextIdx === 0 ? 'instant' : 'smooth');
+        this.showModalArrowsTemporarily();
     }
 
-    onModalBackdropClick(): void {
-        if (this.hasModalSwiped) return;
+    onModalScroll(): void {
+        if (this.isProgrammaticModalScroll) return;
+
+        const el = this.modalTrack()?.nativeElement;
+        if (!el || el.clientWidth === 0) return;
+
+        const idx = Math.round(el.scrollLeft / el.clientWidth);
+        const clamped = Math.min(Math.max(0, idx), this.zoomableImages().length - 1);
+        if (this.zoomIndex() !== clamped) {
+            this.zoomIndex.set(clamped);
+        }
+    }
+
+    onModalImageTap(event: Event): void {
+        event.stopPropagation();
+        if (this.hasModalDragged) return;
+        this.showModalArrowsTemporarily();
+    }
+
+    onModalSlideBackdropClick(): void {
+        if (this.hasModalDragged) return;
         this.closeZoom();
     }
 
-    onModalPointerDown(event: PointerEvent): void {
-        if (event.pointerType === 'mouse' && event.button !== 0) return;
-        this.modalSwipeStartX = event.clientX;
-        this.hasModalSwiped = false;
+    onModalTrackPointerDown(event: PointerEvent): void {
+        // Uniquement drag souris (sur tactile, le scroll-snap natif gère le glissement au doigt)
+        if (event.pointerType !== 'mouse' || event.button !== 0) return;
+
+        const el = this.modalTrack()?.nativeElement;
+        if (!el) return;
+
+        this.isModalPointerDown = true;
+        this.hasModalDragged = false;
+        this.modalDragStartX = event.clientX;
+        this.modalScrollLeftStart = el.scrollLeft;
     }
 
-    onModalPointerUp(event: PointerEvent): void {
-        if (this.modalSwipeStartX === null) return;
-        const deltaX = event.clientX - this.modalSwipeStartX;
-        this.modalSwipeStartX = null;
+    onModalTrackPointerMove(event: PointerEvent): void {
+        if (!this.isModalPointerDown) return;
 
-        if (Math.abs(deltaX) > 40) {
-            this.hasModalSwiped = true;
-            if (deltaX < 0) {
-                this.nextZoom();
-            } else {
-                this.prevZoom();
+        const el = this.modalTrack()?.nativeElement;
+        if (!el) return;
+
+        const deltaX = event.clientX - this.modalDragStartX;
+        if (Math.abs(deltaX) > 6) {
+            this.hasModalDragged = true;
+            el.style.scrollBehavior = 'auto';
+            el.style.scrollSnapType = 'none';
+            el.scrollLeft = this.modalScrollLeftStart - deltaX;
+        }
+    }
+
+    onModalTrackPointerUp(): void {
+        if (!this.isModalPointerDown) return;
+        this.isModalPointerDown = false;
+
+        const el = this.modalTrack()?.nativeElement;
+        if (el) {
+            el.style.scrollBehavior = '';
+            el.style.scrollSnapType = '';
+            if (this.hasModalDragged && el.clientWidth > 0) {
+                const targetIdx = Math.min(
+                    Math.max(0, Math.round(el.scrollLeft / el.clientWidth)),
+                    this.zoomableImages().length - 1
+                );
+                this.zoomIndex.set(targetIdx);
+                this.scrollModalToIndex(targetIdx, 'smooth');
             }
+        }
+
+        if (this.hasModalDragged) {
             setTimeout(() => {
-                this.hasModalSwiped = false;
+                this.hasModalDragged = false;
             }, 50);
+        }
+    }
+
+    showModalArrowsTemporarily(): void {
+        this.clearModalArrowsTimer();
+        this.areModalArrowsVisible.set(true);
+        this.modalArrowsTimer = setTimeout(() => {
+            this.areModalArrowsVisible.set(false);
+            this.modalArrowsTimer = null;
+        }, 1000);
+    }
+
+    private scrollModalToIndex(idx: number, behavior: ScrollBehavior): void {
+        const el = this.modalTrack()?.nativeElement;
+        if (!el || el.clientWidth === 0) return;
+
+        const targetLeft = idx * el.clientWidth;
+        if (behavior === 'instant') {
+            el.style.scrollBehavior = 'auto';
+            el.scrollLeft = targetLeft;
+            el.style.scrollBehavior = '';
+            return;
+        }
+
+        this.isProgrammaticModalScroll = true;
+        if (typeof el.scrollTo === 'function') {
+            el.scrollTo({ left: targetLeft, behavior: 'smooth' });
+        } else {
+            el.scrollLeft = targetLeft;
+        }
+        this.clearProgrammaticScrollTimer();
+        this.programmaticScrollTimer = setTimeout(() => {
+            this.isProgrammaticModalScroll = false;
+            this.programmaticScrollTimer = null;
+        }, 450);
+    }
+
+    private clearModalArrowsTimer(): void {
+        if (this.modalArrowsTimer !== null) {
+            clearTimeout(this.modalArrowsTimer);
+            this.modalArrowsTimer = null;
+        }
+    }
+
+    private clearProgrammaticScrollTimer(): void {
+        if (this.programmaticScrollTimer !== null) {
+            clearTimeout(this.programmaticScrollTimer);
+            this.programmaticScrollTimer = null;
         }
     }
 
