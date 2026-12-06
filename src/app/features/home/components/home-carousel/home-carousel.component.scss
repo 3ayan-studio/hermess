@@ -86,7 +86,6 @@
   &.no-transition,
   &.no-transition .swiper-slide,
   &.no-transition .panel-slide-container,
-  &.no-transition .panel-slide-container::after,
   &.no-transition .media-wrapper,
   &.no-transition .full-parent,
   &.no-transition .editorial-cta {
@@ -118,6 +117,11 @@
     width: calc((38.66% - 16px) / 4);
   }
 
+  &:focus,
+  &:focus-visible {
+    outline: none;
+  }
+
   // Slide Actif ISO Hermès
   &.swiper-slide-active,
   &.is-active-slide {
@@ -130,7 +134,7 @@
       width: 61.34% !important;
     }
 
-    &:focus-within:after {
+    &:focus-visible:after {
       content: "";
       position: absolute;
       inset: 0;
@@ -141,7 +145,7 @@
   }
 }
 
-// Conteneur d'image avec ratios, vignetage sombre adouci et animation de zoom au hover ISO Hermès
+// Conteneur d'image avec ratios et animation de zoom au hover ISO Hermès
 .panel-slide-container {
   width: 100%;
   height: 100%;
@@ -154,46 +158,11 @@
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 
-  // Effet de vignetage sombre subtil et progressif sur les cellules inactives
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    -webkit-transform: translateZ(0);
-    transform: translateZ(0);
-    -webkit-backface-visibility: hidden;
-    backface-visibility: hidden;
-    will-change: opacity;
-    background: radial-gradient(
-      ellipse at center,
-      rgba(0, 0, 0, 0) 20%,
-      rgba(0, 0, 0, 0.08) 55%,
-      rgba(0, 0, 0, 0.28) 82%,
-      rgba(0, 0, 0, 0.46) 100%
-    );
-    opacity: 1;
-    transition: opacity 0.5s cubic-bezier(0.25, 1, 0.5, 1);
-    z-index: 3;
-  }
-
-  // Vignetage sur la cellule active : 2 fois moins fort que sur les cellules inactives (opacity: 0.5)
-  .swiper-slide.is-active-slide &,
-  .swiper-slide.swiper-slide-active & {
-    &::after {
-      opacity: 0.5;
-    }
-  }
-
-  // RÈGLE ISO HERMÈS : Zoom au survol et adoucissement du vignetage au hover sur les slides inactifs (Desktop, avant le clic)
+  // RÈGLE ISO HERMÈS : Zoom au survol sur les slides inactifs (Desktop, avant le clic)
   @media (min-width: 1024px) {
     .swiper-slide:not(.is-active-slide):hover & {
       transform: scale(1.05);
       z-index: 10;
-
-      &::after {
-        opacity: 0.65;
-      }
     }
   }
 }
