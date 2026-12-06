@@ -42,6 +42,7 @@ import { RouterLink } from '@angular/router';
                 </svg>
                 <span class="social-handle">&#64;fatimamarwazouzal</span>
               </a>
+              <p class="footer-photo-credit">Photos de Marc Domage</p>
             </div>
           </div>
         </div>

@@ -53,10 +53,10 @@ export const CARRES_MOCK: Carre[] = [
                 isMain: false
             },
             {
-                id: "carre-laures-angle-04",
+                id: "carre-laures-shot-04",
                 type: "image",
-                url: "/carres/carre-laures/angle-04.jpg",
-                alt: "Vue sous angle de L'Aurès",
+                url: "/carres/carre-laures/shot-04.jpg",
+                alt: "Vue 4 de L'Aurès",
                 aspectRatio: "3:4",
                 isMain: false
             }
@@ -581,9 +581,17 @@ export const CARRES_MOCK: Carre[] = [
                 isMain: false
             },
             {
-                id: "carre-retour-a-la-terre-angle-04",
+                id: "carre-retour-a-la-terre-mirror-04",
                 type: "image",
-                url: "/carres/carre-retour-a-la-terre/angle-04.jpg",
+                url: "/carres/carre-retour-a-la-terre/mirror-04.jpg",
+                alt: "Vue 4 de Retour à la Terre",
+                aspectRatio: "3:4",
+                isMain: false
+            },
+            {
+                id: "carre-retour-a-la-terre-angle-05",
+                type: "image",
+                url: "/carres/carre-retour-a-la-terre/angle-05.jpg",
                 alt: "Vue sous angle de Retour à la Terre",
                 aspectRatio: "3:4",
                 isMain: false
@@ -641,18 +649,18 @@ export const CARRES_MOCK: Carre[] = [
                 isMain: false
             },
             {
-                id: "carre-un-seul-heros-le-peuple-angle-03",
+                id: "carre-un-seul-heros-le-peuple-shot-03",
                 type: "image",
-                url: "/carres/carre-un-seul-heros-le-peuple/angle-03.jpg",
-                alt: "Vue sous angle de Un Seul Héros le Peuple",
+                url: "/carres/carre-un-seul-heros-le-peuple/shot-03.jpg",
+                alt: "Vue 3 de Un Seul Héros le Peuple",
                 aspectRatio: "3:4",
                 isMain: false
             },
             {
-                id: "carre-un-seul-heros-le-peuple-nuit-04",
+                id: "carre-un-seul-heros-le-peuple-angle-04",
                 type: "image",
-                url: "/carres/carre-un-seul-heros-le-peuple/nuit-04.jpg",
-                alt: "Reflets et nuances nocturnes de Un Seul Héros le Peuple",
+                url: "/carres/carre-un-seul-heros-le-peuple/angle-04.jpg",
+                alt: "Vue sous angle de Un Seul Héros le Peuple",
                 aspectRatio: "3:4",
                 isMain: false
             }

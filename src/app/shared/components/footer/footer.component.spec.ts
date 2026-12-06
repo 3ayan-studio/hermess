@@ -64,5 +64,16 @@ describe('FooterComponent', () => {
     expect(legalParagraph?.textContent).toContain("Cette exposition s'inscrit dans une démarche exclusivement artistique et culturelle");
     expect(legalParagraph?.textContent).toContain('indépendant de la société Hermès International');
   });
+
+  it('should render the "Photos de Marc Domage" credit below the Instagram link', () => {
+    const socialContainer = fixture.nativeElement.querySelector('.sub-footer-social');
+    expect(socialContainer).not.toBeNull();
+
+    const children = Array.from(socialContainer.children) as Element[];
+    expect(children.length).toBe(2);
+    expect(children[0].classList.contains('footer-social-link')).toBe(true);
+    expect(children[1].classList.contains('footer-photo-credit')).toBe(true);
+    expect(children[1].textContent?.trim()).toBe('Photos de Marc Domage');
+  });
 });
 

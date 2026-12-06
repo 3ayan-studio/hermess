@@ -31,7 +31,7 @@ describe('ZoneBAccordionsComponent', () => {
     expect(compiled.querySelector('.quote')).toBeNull();
   });
 
-  it('should render 2 expansion panels for a carre with interview (e.g. L’Aurès)', () => {
+  it('should render 2 expansion panels for a carre with interview (e.g. L’Aurès) with exchange text and photo credit', () => {
     const carreWithInterview = CARRES_MOCK.find(c => c.hasInterview)!;
     fixture.componentRef.setInput('carre', carreWithInterview);
     fixture.detectChanges();
@@ -41,20 +41,30 @@ describe('ZoneBAccordionsComponent', () => {
     expect(panels.length).toBe(2);
 
     const headers = Array.from(compiled.querySelectorAll('.header-title')).map(el => el.textContent?.trim());
-    expect(headers).toEqual(['Médium', 'À propos de l\'échange']);
+    expect(headers).toEqual(['Médium', 'À propos']);
+
+    const aboutContent = compiled.querySelector('#panel-content-exchange .expansion-panel-content');
+    expect(aboutContent?.querySelector('.exchange-text')?.textContent).toContain(
+      carreWithInterview.exchangeNotes || carreWithInterview.interview?.synopsis
+    );
+    expect(aboutContent?.querySelector('.photo-credit-text')?.textContent?.trim()).toBe('Photos de Marc Domage');
   });
 
-  it('should render only 1 expansion panel (Médium) for a carre without interview (e.g. Retour à la terre)', () => {
+  it('should render 2 expansion panels (Médium and À propos) with Photos de Marc Domage for a carre without interview (e.g. Retour à la terre)', () => {
     const carreWithoutInterview = CARRES_MOCK.find(c => !c.hasInterview)!;
     fixture.componentRef.setInput('carre', carreWithoutInterview);
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
     const panels = compiled.querySelectorAll('.expansion-panel');
-    expect(panels.length).toBe(1);
+    expect(panels.length).toBe(2);
 
     const headers = Array.from(compiled.querySelectorAll('.header-title')).map(el => el.textContent?.trim());
-    expect(headers).toEqual(['Médium']);
+    expect(headers).toEqual(['Médium', 'À propos']);
+
+    const aboutContent = compiled.querySelector('#panel-content-exchange .expansion-panel-content');
+    expect(aboutContent?.querySelector('.exchange-text')).toBeNull();
+    expect(aboutContent?.querySelector('.photo-credit-text')?.textContent?.trim()).toBe('Photos de Marc Domage');
   });
 
   it('should display dimensions, textile, and techniques in the Médium panel', () => {

@@ -56,45 +56,46 @@ import { SvgIconComponent } from '../../../../shared/components/svg-icon/svg-ico
             </div>
           </div>
 
-          <!-- Accordéon 2 : À propos de l'échange (si présent) -->
-          @if (carre().hasInterview && (carre().exchangeNotes || carre().interview?.synopsis)) {
-            <div class="expansion-panel">
-              <button
-                type="button"
-                class="expansion-panel-header-btn"
-                (click)="toggleSection('exchange')"
-                [attr.aria-expanded]="openSection() === 'exchange'"
-                aria-controls="panel-content-exchange"
-              >
-                <span class="header-title">À propos de l'échange</span>
-                <span class="header-icon">
-                  <app-svg-icon
-                    name="ng__arrow-rounded"
-                    size="14px"
-                    stroke="#000"
-                    strokeWidth="2.5"
-                    class="accordion-chevron"
-                    [class.is-expanded]="openSection() === 'exchange'"
-                  ></app-svg-icon>
-                </span>
-              </button>
-              <div
-                id="panel-content-exchange"
-                role="region"
-                class="expansion-panel-collapse"
-                [class.is-expanded]="openSection() === 'exchange'"
-                [attr.aria-hidden]="openSection() !== 'exchange'"
-              >
-                <div class="expansion-panel-collapse-inner">
-                  <div class="expansion-panel-content">
+          <!-- Accordéon 2 : À propos (affiché pour tous les carrés) -->
+          <div class="expansion-panel">
+            <button
+              type="button"
+              class="expansion-panel-header-btn"
+              (click)="toggleSection('exchange')"
+              [attr.aria-expanded]="openSection() === 'exchange'"
+              aria-controls="panel-content-exchange"
+            >
+              <span class="header-title">À propos</span>
+              <span class="header-icon">
+                <app-svg-icon
+                  name="ng__arrow-rounded"
+                  size="14px"
+                  stroke="#000"
+                  strokeWidth="2.5"
+                  class="accordion-chevron"
+                  [class.is-expanded]="openSection() === 'exchange'"
+                ></app-svg-icon>
+              </span>
+            </button>
+            <div
+              id="panel-content-exchange"
+              role="region"
+              class="expansion-panel-collapse"
+              [class.is-expanded]="openSection() === 'exchange'"
+              [attr.aria-hidden]="openSection() !== 'exchange'"
+            >
+              <div class="expansion-panel-collapse-inner">
+                <div class="expansion-panel-content">
+                  @if (carre().hasInterview && (carre().exchangeNotes || carre().interview?.synopsis)) {
                     <p class="exchange-text">
                       {{ carre().exchangeNotes || carre().interview?.synopsis }}
                     </p>
-                  </div>
+                  }
+                  <p class="photo-credit-text">Photos de Marc Domage</p>
                 </div>
               </div>
             </div>
-          }
+          </div>
         </div>
       </div>
     </section>
